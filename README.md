@@ -1,9 +1,13 @@
 # ParkView
 
-Version 0.2 adds a dark red-accented launch screen and bottom controls for Back, Home, Play/Pause, Search and Exit. Play/Pause targets the first video on the page. Use YouTube’s own controls if the site blocks playback.
+ParkView includes a dark red-accented launch screen and bottom controls for Back, Home, Play/Pause, Search and Exit. Play/Pause targets the first video on the page. Use YouTube’s own controls if the site blocks playback.
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
-ParkView opens YouTube's mobile website in Android System WebView. Use only while parked. The confirmation screen is manual. ParkView cannot detect motion. Exit before moving.
+## Version 0.3
+
+* **Parked viewing** — Allow precise location while using the app. Outdoors, wait for five seconds of reliable stationary GPS speed readings and confirm you are parked. GPS cannot distinguish a traffic stop from parking. Never watch from the driver’s seat in traffic. The app checks speed locally and does not store or upload GPS readings.
+* **Audio only** — Motion, missing speed or stale GPS hides video and leaves Play/Pause and Exit. Audio continuation depends on WebView and YouTube. Leaving the app pauses playback. Returning to video requires confirmation.
+* **Passenger video** — Launch directly on an Android Automotive OS 13+ passenger screen. This option requires a secondary main display assigned to a passenger zone and unrestricted car UX status. If the vehicle withholds those APIs the app falls back to GPS. Use only a screen outside the driver’s view. There is no manual passenger override on shared screens.
 
 ## Compatibility
 

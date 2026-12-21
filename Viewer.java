@@ -10,7 +10,137 @@ import android.view.*;
 import android.webkit.*;
 import android.widget.*;
 
-public class Viewer extends Activity {
+public class Viewer extends Activity implements android.location.LocationListener {
+    private final Motion motion = new Motion();
+    private android.location.LocationManager gps;
+    private Runnable disconnect;
+    private java.util.concurrent.Callable<Boolean> passengerCheck;
+    private boolean passenger, watching, active;
+    private Button start;
+    private TextView note, title;
+    private View gate, bar, audioControl;
+    private AlertDialog searchDialog;
+
+    // Keep optional car classes out of the phone's class loader.
+    private static class Automotive {
+        static void connect(Viewer v) {
+            android.car.Car car = android.car.Car.createCar(v);
+            if (car == null) return;
+            v.disconnect = car::disconnect;
+            android.car.CarOccupantZoneManager zones = (android.car.CarOccupantZoneManager)
+                car.getCarManager(android.car.Car.CAR_OCCUPANT_ZONE_SERVICE);
+            android.car.drivingstate.CarUxRestrictionsManager ux =
+                (android.car.drivingstate.CarUxRestrictionsManager)
+                car.getCarManager(android.car.Car.CAR_UX_RESTRICTION_SERVICE);
+            v.passengerCheck = () -> {
+                Display screen = v.getDisplay();
+                if (screen == null || screen.getDisplayId() == Display.DEFAULT_DISPLAY ||
+                    ux.getCurrentCarUxRestrictions().isRequiresDistractionOptimization()) return false;
+                boolean match = false;
+                for (android.car.CarOccupantZoneManager.OccupantZoneInfo z : zones.getAllOccupantZones()) {
+                    Display main = zones.getDisplayForOccupant(z, android.car.CarOccupantZoneManager.DISPLAY_TYPE_MAIN);
+                    if (main == null || main.getDisplayId() != screen.getDisplayId()) continue;
+                    if (z.occupantType != android.car.CarOccupantZoneManager.OCCUPANT_TYPE_FRONT_PASSENGER &&
+                        z.occupantType != android.car.CarOccupantZoneManager.OCCUPANT_TYPE_REAR_PASSENGER) return false;
+                    match = true;
+                }
+                return match;
+            };
+        }
+    }
+
+    private boolean verifiedPassenger() {
+        try { return passengerCheck != null && passengerCheck.call(); }
+        catch (Exception | LinkageError unavailable) { return false; }
+    }
+
+    private boolean precise() {
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == 0;
+    }
+
+    private void monitor() {
+        if (!active || gps == null || !precise() || passenger) return;
+        try { gps.requestLocationUpdates("gps", 1000, 0, this); }
+        catch (RuntimeException unavailable) { motion.reset(); }
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code,names,results);
+        monitor();
+        refresh();
+    }
+    @Override public void onLocationChanged(android.location.Location fix) {
+        motion.sample(fix.getElapsedRealtimeNanos()/1000000,
+            fix.hasSpeed() && !fix.isFromMockProvider() ? fix.getSpeed() : -1, fix.getAccuracy());
+        refresh();
+    }
+    @Override public void onProviderDisabled(String provider) { motion.reset(); refresh(); }
+    @Override public void onProviderEnabled(String provider) {}
+    @Override public void onStatusChanged(String provider,int status,Bundle extras) {}
+
+    private final Runnable tick = new Runnable() {
+        public void run() {
+            if (!active) return;
+            refresh();
+            root.postDelayed(this, 500);
+        }
+    };
+
+    private boolean parked() {
+        return active && precise() && motion.stationary(android.os.SystemClock.elapsedRealtime());
+    }
+
+    private void refresh() {
+        boolean next = active && verifiedPassenger();
+        if (next != passenger) {
+            passenger = next;
+            motion.reset();
+            if (passenger && gps != null) gps.removeUpdates(this);
+            else monitor();
+            lock();
+        }
+        if (!passenger && !parked()) lock();
+        if (watching) return;
+        boolean ask = !passenger && !precise();
+        title.setText(web == null ? "ParkView" : "Audio only");
+        note.setText(passenger ? "Dedicated passenger display detected" :
+            ask ? "Allow precise location while using ParkView.\nGPS speed is checked on this device." :
+            parked() ? "Stationary · Confirm you’re safely parked" :
+            "Video locked · Park and wait for GPS.\nKeep precise location enabled.");
+        start.setText(passenger ? "▶   Passenger video" : ask ? "Enable precise GPS" :
+            parked() ? "▶   I’m parked · Show video" : "Waiting for stationary GPS");
+        start.setEnabled(passenger || ask || parked());
+        start.setAlpha(start.isEnabled() ? 1f : .55f);
+    }
+
+    private void lock() {
+        if (!watching) return;
+        watching = false;
+        if (searchDialog != null) searchDialog.dismiss();
+        closeVideo();
+        web.setVisibility(View.GONE);
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        bar.setVisibility(View.GONE);
+        gate.setVisibility(View.VISIBLE);
+    }
+
+    private void enter() {
+        refresh();
+        if (!active) return;
+        if (!passenger && !precise()) {
+            requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+            return;
+        }
+        if (!passenger && !parked()) return;
+        watching = true;
+        gate.setVisibility(View.GONE);
+        if (web == null) open();
+        web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        web.setVisibility(View.VISIBLE);
+        bar.setVisibility(View.VISIBLE);
+    }
+
     private WebView web;
     private LinearLayout root;
     private View video;
@@ -54,29 +184,40 @@ public class Viewer extends Activity {
         panel.setGravity(Gravity.CENTER);
         panel.setPadding(dp(16),dp(16),dp(16),dp(16));
         scroll.addView(panel);
+        gate = scroll;
         root.addView(scroll,-1,-2);
+        gps = getSystemService(android.location.LocationManager.class);
+        if (android.os.Build.VERSION.SDK_INT >= 33 && getPackageManager().hasSystemFeature("android.hardware.type.automotive")) {
+            try { Automotive.connect(this); } catch (RuntimeException | LinkageError unavailable) {}
+        }
         ImageView logo = new ImageView(this);
         logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
         panel.addView(logo,dp(76),dp(76));
-        TextView title = new TextView(this);
+        title = new TextView(this);
         title.setTextSize(32);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.WHITE);
         title.setText("ParkView");
         panel.addView(title);
-        TextView note = new TextView(this);
+        note = new TextView(this);
         note.setGravity(Gravity.CENTER);
-        note.setText("Watch only while parked.\nParkView can’t detect vehicle motion.");
+
         note.setTextColor(0xffc7c9d2);
         note.setTextSize(16);
         note.setPadding(0,dp(10),0,dp(22));
         panel.addView(note);
-        Button start = button("▶   I’m parked · Open YouTube", this::open);
+        start = button("Checking display", this::enter);
         GradientDrawable pill = new GradientDrawable();
         pill.setColor(0xffc52037);
         pill.setCornerRadius(dp(28));
         start.setBackground(pill);
         panel.addView(start,dp(272),dp(56));
+        LinearLayout actions = new LinearLayout(this);
+        actions.addView(button("Play / Pause", () -> { if (web != null) togglePlayback(); }),dp(132),dp(52));
+        actions.addView(button("Exit", this::finish),dp(96),dp(52));
+        panel.addView(actions);
+        actions.getChildAt(0).setVisibility(View.GONE);
+        audioControl = actions.getChildAt(0);
     }
 
     private void search() {
@@ -93,6 +234,7 @@ public class Viewer extends Activity {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
             return true;
         });
+        searchDialog = dialog;
         dialog.show();
         query.requestFocus();
     }
@@ -106,7 +248,7 @@ public class Viewer extends Activity {
     }
 
     private void open() {
-        root.removeAllViews();
+        audioControl.setVisibility(View.VISIBLE);
         web = new WebView(this);
         web.setBackgroundColor(0xff101115);
         root.addView(web, new LinearLayout.LayoutParams(-1,0,1));
@@ -121,6 +263,7 @@ public class Viewer extends Activity {
                 button("Exit", this::finish)}) {
             bar.addView(item,new LinearLayout.LayoutParams(0,-1,1));
         }
+        this.bar = bar;
         root.addView(bar,-1,dp(60));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -137,7 +280,7 @@ public class Viewer extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View view, CustomViewCallback cb) {
-                if (video != null) { cb.onCustomViewHidden(); return; }
+                if (!watching || video != null) { cb.onCustomViewHidden(); return; }
                 video = view;
                 callback = cb;
                 root.setVisibility(View.GONE);
@@ -159,10 +302,16 @@ public class Viewer extends Activity {
     }
     @Override public void onBackPressed() {
         if (video != null) closeVideo();
-        else if (web != null && web.canGoBack()) web.goBack();
+        else if (watching && web != null && web.canGoBack()) web.goBack();
         else finish();
     }
     @Override protected void onPause() {
+        active = false;
+        root.removeCallbacks(tick);
+        if (gps != null) gps.removeUpdates(this);
+        motion.reset();
+        lock();
+        refresh();
         if (web != null) {
             web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(v=>v.pause())", null);
             web.onPause();
@@ -171,6 +320,9 @@ public class Viewer extends Activity {
     }
     @Override protected void onResume() {
         super.onResume();
+        active = true;
+        tick.run();
+        monitor();
         if (web != null) web.onResume();
     }
     @Override protected void onDestroy() {
@@ -179,6 +331,7 @@ public class Viewer extends Activity {
             root.removeView(web);
             web.destroy();
         }
+        if (disconnect != null) disconnect.run();
         super.onDestroy();
     }
 }
