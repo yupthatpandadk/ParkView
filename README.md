@@ -1,6 +1,6 @@
 # ParkView
 
-[Download the signed test APK](https://github.com/yupthatpandadk/ParkView/releases/latest/download/ParkView.apk)
+[Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
 ParkView opens YouTube's mobile website in Android System WebView. Use only while parked. The confirmation screen is manual. ParkView cannot detect motion. Exit before moving.
 
