@@ -59,18 +59,27 @@ public class Viewer extends Activity implements android.location.LocationListene
     }
 
     private void monitor() {
-        if (!active || gps == null || !precise() || passenger) return;
+        if (automotive || !active || gps == null || !precise() || passenger) return;
         try { gps.requestLocationUpdates("gps", 1000, 0, this); }
         catch (RuntimeException unavailable) { motion.reset(); }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code,names,results);
+        denied = !precise();
         monitor();
         refresh();
     }
     @Override public void onLocationChanged(android.location.Location fix) {
-        motion.sample(fix.getElapsedRealtimeNanos()/1000000,
+        if (!active || automotive) return;
+        long time = fix.getElapsedRealtimeNanos()/1000000;
+        long age = android.os.SystemClock.elapsedRealtime()-time;
+        if (age < 0 || age > 2000 || (fix.hasSpeedAccuracy() && !(fix.getSpeedAccuracyMetersPerSecond() <= 1))) {
+            motion.reset();
+            refresh();
+            return;
+        }
+        motion.sample(time,
             fix.hasSpeed() && !fix.isFromMockProvider() ? fix.getSpeed() : -1, fix.getAccuracy());
         refresh();
     }
@@ -87,7 +96,7 @@ public class Viewer extends Activity implements android.location.LocationListene
     };
 
     private boolean parked() {
-        return active && precise() && motion.stationary(android.os.SystemClock.elapsedRealtime());
+        return !automotive && active && precise() && motion.stationary(android.os.SystemClock.elapsedRealtime());
     }
 
     private void refresh() {
@@ -101,13 +110,18 @@ public class Viewer extends Activity implements android.location.LocationListene
         }
         if (!passenger && !parked()) lock();
         if (watching) return;
-        boolean ask = !passenger && !precise();
+        boolean ask = !automotive && !precise();
+        boolean ready = passenger || parked();
+        status.setText(ready ? (passenger ? "PASSENGER DISPLAY" : "GPS  •  STATIONARY") :
+            automotive ? "DISPLAY RESTRICTED" : ask ? "LOCATION REQUIRED" : "VIDEO LOCKED");
+        status.setTextColor(ready ? 0xff70ead0 : 0xffffce82);
         title.setText(web == null ? "ParkView" : "Audio only");
         note.setText(passenger ? "Dedicated passenger display detected" :
+            automotive ? "A verified passenger screen is required.":
             ask ? "Allow precise location while using ParkView.\nGPS speed is checked on this device." :
             parked() ? "Stationary · Confirm you’re safely parked" :
             "Video locked · Park and wait for GPS.\nKeep precise location enabled.");
-        start.setText(passenger ? "▶   Passenger video" : ask ? "Enable precise GPS" :
+        start.setText(passenger ? "▶   Passenger video" : automotive ? "Video unavailable" : ask ? (denied ? "Location settings" : "Enable precise GPS") :
             parked() ? "▶   I’m parked · Show video" : "Waiting for stationary GPS");
         start.setEnabled(passenger || ask || parked());
         start.setAlpha(start.isEnabled() ? 1f : .55f);
@@ -127,7 +141,13 @@ public class Viewer extends Activity implements android.location.LocationListene
     private void enter() {
         refresh();
         if (!active) return;
+        if (automotive && !passenger) return;
         if (!passenger && !precise()) {
+            if (denied) {
+                startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:"+getPackageName())));
+                return;
+            }
             requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,
                 android.Manifest.permission.ACCESS_FINE_LOCATION}, 1);
             return;
@@ -157,7 +177,9 @@ public class Viewer extends Activity implements android.location.LocationListene
         b.setMinimumWidth(0);
         b.setPadding(dp(4),0,dp(4),0);
         b.setTextSize(15);
-        b.setBackgroundResource(android.R.drawable.list_selector_background);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x44ffffff),surface(0xff242b3a,14),null));
+        b.setFilterTouchesWhenObscured(true);
         b.setOnClickListener(v -> action.run());
         return b;
     }
@@ -166,7 +188,10 @@ public class Viewer extends Activity implements android.location.LocationListene
         super.onCreate(state);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff101115);
+        saved.restore(getPreferences(0).getString("saved",""));
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xff21283b,0xff0c1019,0xff100e15}));
         if (android.os.Build.VERSION.SDK_INT >= 35) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 android.graphics.Insets edges = insets.getInsets(WindowInsets.Type.systemBars()
@@ -187,18 +212,32 @@ public class Viewer extends Activity implements android.location.LocationListene
         gate = scroll;
         root.addView(scroll,-1,-2);
         gps = getSystemService(android.location.LocationManager.class);
-        if (android.os.Build.VERSION.SDK_INT >= 33 && getPackageManager().hasSystemFeature("android.hardware.type.automotive")) {
+        automotive = getPackageManager().hasSystemFeature("android.hardware.type.automotive");
+        if (android.os.Build.VERSION.SDK_INT >= 33 && automotive) {
             try { Automotive.connect(this); } catch (RuntimeException | LinkageError unavailable) {}
         }
         ImageView logo = new ImageView(this);
         logo.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
-        panel.addView(logo,dp(76),dp(76));
+        LinearLayout brand = row();
+        brand.addView(logo,dp(48),dp(48));
         title = new TextView(this);
         title.setTextSize(32);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(Color.WHITE);
         title.setText("ParkView");
-        panel.addView(title);
+        title.setPadding(dp(10),0,0,0);
+        brand.addView(title);
+        panel.addView(brand);
+        status = new TextView(this);
+        status.setLetterSpacing(.12f);
+        status.setTextSize(12);
+        status.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        status.setGravity(Gravity.CENTER);
+        status.setBackground(surface(0xff242b3a,18));
+        status.setPadding(dp(16),dp(8),dp(16),dp(8));
+        LinearLayout.LayoutParams badge = new LinearLayout.LayoutParams(-2,-2);
+        badge.setMargins(0,dp(16),0,dp(6));
+        panel.addView(status,badge);
         note = new TextView(this);
         note.setGravity(Gravity.CENTER);
 
@@ -213,11 +252,143 @@ public class Viewer extends Activity implements android.location.LocationListene
         start.setBackground(pill);
         panel.addView(start,dp(272),dp(56));
         LinearLayout actions = new LinearLayout(this);
+        actions.setPadding(0,dp(12),0,0);
         actions.addView(button("Play / Pause", () -> { if (web != null) togglePlayback(); }),dp(132),dp(52));
         actions.addView(button("Exit", this::finish),dp(96),dp(52));
         panel.addView(actions);
         actions.getChildAt(0).setVisibility(View.GONE);
         audioControl = actions.getChildAt(0);
+    }
+
+    private final Library saved = new Library(), queue = new Library();
+    private TextView status;
+    private boolean automotive, denied;
+
+    private void toast(String message) {
+        Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
+    }
+
+    private void store() {
+        getPreferences(0).edit().putString("saved",saved.encode()).apply();
+    }
+
+    private void addCurrent(Library list) {
+        String address = web.getUrl();
+        if (address == null) return;
+        Uri uri = Uri.parse(address);
+        String id = null;
+        if (uri.isHierarchical() && "/watch".equals(uri.getPath())) id = uri.getQueryParameter("v");
+        else if (uri.getPathSegments().size() == 2 && "shorts".equals(uri.getPathSegments().get(0)))
+            id = uri.getLastPathSegment();
+        if (!Library.valid(id)) { toast("Open a YouTube video first"); return; }
+        list.add(id,web.getTitle());
+        if (list == saved) store();
+        toast(list == saved ? "Saved on this device" : "Added to queue");
+    }
+
+    private void showMenu(String heading, String[] choices, java.util.function.IntConsumer action) {
+        if (!watching) return;
+        searchDialog = new AlertDialog.Builder(this).setTitle(heading)
+            .setItems(choices,(d,i)-> { refresh(); if (watching) action.accept(i); })
+            .setNegativeButton("Close",null).show();
+    }
+
+    private void library(Library list) {
+        String[] ids = list.items.keySet().toArray(new String[0]);
+        if (ids.length == 0) { toast(list==saved ? "No saved videos" : "Your queue is empty"); return; }
+        showMenu(list == saved ? "Saved videos" : "Up next",
+            list.items.values().toArray(new String[0]), i -> {
+                String id = ids[i];
+                showMenu(list.items.get(id),new String[]{"Play now","Remove"},choice -> {
+                    if (choice == 0) web.loadUrl("https://m.youtube.com/watch?v="+id);
+                    if (choice == 1 || list == queue) list.items.remove(id);
+                    if (list == saved) store();
+                });
+            });
+    }
+
+    private void control(String code) {
+        if (!watching) return;
+        web.evaluateJavascript("(()=>{const v=document.querySelector('video');if(!v)return false;try{"+
+            code+";return true}catch(e){return false}})()",r->{
+                if (!"true".equals(r)) toast("Control unavailable for this video");
+            });
+    }
+
+    private void tools() {
+        showMenu("Player tools",new String[]{"Save video","Saved videos  ·  "+saved.items.size(),
+            "Add to queue","Up next  ·  "+queue.items.size(),"Playback speed","Reload page",
+            "Hide video","Clear saved videos and queue","Exit ParkView"},i->{
+            switch(i) {
+                case 0: addCurrent(saved); break;
+                case 1: library(saved); break;
+                case 2: addCurrent(queue); break;
+                case 3: library(queue); break;
+                case 4:
+                    String[] rates={"0.5","0.75","1","1.25","1.5","1.75","2"};
+                    showMenu("Playback speed",rates,k->control("v.playbackRate="+rates[k]));
+                    break;
+                case 5: web.reload(); break;
+                case 6: lock(); refresh(); break;
+                case 7: showMenu("Remove all saved videos and queued items?",new String[]{"Remove all"},k->{
+                    saved.items.clear(); queue.items.clear(); store(); toast("Library cleared");
+                }); break;
+                case 8: finish(); break;
+            }
+        });
+    }
+
+    private GradientDrawable surface(int color,int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        return shape;
+    }
+
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        row.setPadding(dp(6),dp(3),dp(6),dp(3));
+        return row;
+    }
+
+    private void cell(LinearLayout row,Button b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,dp(48),1);
+        lp.setMargins(dp(2),0,dp(2),0);
+        row.addView(b,lp);
+    }
+
+    private void dock() {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.VERTICAL);
+        dock.setBackgroundColor(0xff11151e);
+        LinearLayout nav = row();
+        cell(nav,button("Back",this::onBackPressed));
+        cell(nav,button("Home",this::home));
+        cell(nav,button("Search",this::search));
+        cell(nav,button("Tools",this::tools));
+        LinearLayout transport = getResources().getConfiguration().screenWidthDp>=600 ? nav : row();
+        cell(transport,button("−10 s",()->control("v.currentTime=Math.max(0,v.currentTime-10)")));
+        Button play = button("▶  Ⅱ",this::togglePlayback);
+        play.setContentDescription("Play or pause");
+        play.setBackground(surface(0xffc52642,24));
+        cell(transport,play);
+        cell(transport,button("+10 s",()->control("v.currentTime+=10")));
+        cell(transport,button("Hide",()->{ lock(); refresh(); }));
+        dock.addView(nav,-1,-2);
+        if (transport!=nav) dock.addView(transport,-1,-2);
+        bar = dock;
+        root.addView(dock,-1,-2);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration config) {
+        super.onConfigurationChanged(config);
+        if (bar != null) {
+            root.removeView(bar);
+            dock();
+            if (!watching) bar.setVisibility(View.GONE);
+        }
+        refresh();
     }
 
     private void search() {
@@ -228,7 +399,7 @@ public class Viewer extends Activity implements android.location.LocationListene
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Search", (d, which) -> {
                 String term = query.getText().toString().trim();
-                if (!term.isEmpty()) web.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(term));
+                if (watching && !term.isEmpty()) web.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(term));
             }).create();
         query.setOnEditorActionListener((v, action, event) -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -252,20 +423,12 @@ public class Viewer extends Activity implements android.location.LocationListene
         web = new WebView(this);
         web.setBackgroundColor(0xff101115);
         root.addView(web, new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout bar = new LinearLayout(this);
-        bar.setBackgroundColor(0xff191a20);
-        Button play = button("▶ Ⅱ", this::togglePlayback);
-        play.setContentDescription("Play or pause");
-        play.setTextSize(19);
-        play.setTextColor(0xffff6474);
-        for (Button item : new Button[]{button("Back", this::onBackPressed),
-                button("Home", this::home), play, button("Search", this::search),
-                button("Exit", this::finish)}) {
-            bar.addView(item,new LinearLayout.LayoutParams(0,-1,1));
-        }
-        this.bar = bar;
-        root.addView(bar,-1,dp(60));
+        dock();
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         WebSettings settings = web.getSettings();
+        settings.setSafeBrowsingEnabled(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setGeolocationEnabled(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
@@ -274,7 +437,8 @@ public class Viewer extends Activity implements android.location.LocationListene
             @Override public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 String host = uri.getHost();
-                return !"https".equals(uri.getScheme()) || host == null ||
+                return !"https".equals(uri.getScheme()) || host == null || uri.getUserInfo()!=null ||
+                    (uri.getPort()!=-1 && uri.getPort()!=443) ||
                     !(host.equals("youtube.com") || host.endsWith(".youtube.com") || host.equals("youtu.be"));
             }
         });

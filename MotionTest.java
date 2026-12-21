@@ -18,6 +18,23 @@ public class MotionTest {
         m.sample(18000,-1,10);
         m.sample(19000,0,10);
         assert !m.stationary(19000);
+        for(float invalid : new float[]{0.2f,1f,-1f,Float.NaN,Float.POSITIVE_INFINITY}) {
+            m.reset();
+            for(int i=0;i<=5000;i+=1000) m.sample(i,0,15);
+            assert m.stationary(7000) && !m.stationary(7001);
+            m.sample(6000,invalid,10);
+            assert !m.stationary(6000);
+        }
+        for(float bad : new float[]{0,16,Float.NaN}) {
+            m.reset();
+            for(int i=0;i<=5000;i+=1000) m.sample(i,0,10);
+            m.sample(6000,0,bad);
+            assert !m.stationary(6000);
+        }
+        m.reset();
+        for(int i=0;i<=5000;i+=1000) m.sample(i,0,10);
+        m.sample(4999,0,10);
+        assert !m.stationary(5000);
         System.out.println("Motion tests passed");
     }
 }

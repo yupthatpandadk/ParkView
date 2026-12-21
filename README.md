@@ -3,11 +3,16 @@
 ParkView includes a dark red-accented launch screen and bottom controls for Back, Home, Play/Pause, Search and Exit. Play/Pause targets the first video on the page. Use YouTube’s own controls if the site blocks playback.
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
-## Version 0.3
+## Version 0.4
 
-* **Parked viewing** — Allow precise location while using the app. Outdoors, wait for five seconds of reliable stationary GPS speed readings and confirm you are parked. GPS cannot distinguish a traffic stop from parking. Never watch from the driver’s seat in traffic. The app checks speed locally and does not store or upload GPS readings.
+Use the adaptive control bar to skip ten seconds, hide the picture or open **Tools**. Tools includes speed selection, reload, saved videos and a session queue. Select a queued video to play and remove it. There is no automatic advancement. Each list holds up to 50 entries and drops the oldest entry when full. Saved titles and video IDs persist in private app storage. Clear both lists in Tools. Clear app data in Android settings to remove site data as well.
+
+WebView blocks third-party cookies, insecure mixed content and website location access. Android screen capture protection may blank nonsecure displays. YouTube still receives normal site traffic. Controls depend on the YouTube web player and may be unavailable on some pages.
+
+
+* **Parked phone viewing** — Allow precise location while using the app. Outdoors, wait for five seconds of reliable stationary GPS speed readings and confirm you are parked. GPS cannot distinguish a traffic stop from parking. Never watch from the driver’s seat in traffic. The app checks speed locally and does not store or upload GPS readings.
 * **Audio only** — Motion, missing speed or stale GPS hides video and leaves Play/Pause and Exit. Audio continuation depends on WebView and YouTube. Leaving the app pauses playback. Returning to video requires confirmation.
-* **Passenger video** — Launch directly on an Android Automotive OS 13+ passenger screen. This option requires a secondary main display assigned to a passenger zone and unrestricted car UX status. If the vehicle withholds those APIs the app falls back to GPS. Use only a screen outside the driver’s view. There is no manual passenger override on shared screens.
+* **Passenger video** — Launch directly on an Android Automotive OS 13+ passenger screen. This option requires a secondary main display assigned to a passenger zone and unrestricted car UX status. On native Automotive OS, driver displays and unverified screens stay locked even when stopped. There is no GPS fallback on this platform. Use only a screen outside the driver’s view. There is no manual passenger override on shared screens.
 
 ## Compatibility
 
@@ -19,3 +24,5 @@ ParkView includes a dark red-accented launch screen and bottom controls for Back
 ## Build
 
 Use Linux with JDK 17, zip, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME, KEYSTORE (absolute path to your single-key signing keystore) and STOREPASS (matching store and key password) and run `bash build.sh`. A different signing key requires uninstalling the previous build.
+
+Run local checks with `javac -d out Motion*.java Library*.java`, then `java -ea -cp out dev.parkview.viewer.MotionTest` and `java -ea -cp out dev.parkview.viewer.LibraryTest`.
