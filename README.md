@@ -4,7 +4,9 @@ ParkView is an experimental Android YouTube viewer with a phone dashboard. Use i
 
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
-## Version 0.7
+## Version 0.8
+
+**Car screen → When video locks** — Audio only leaves playback running where supported. Pause requests a pause when video hides. Both hide shared-screen video during motion or unreliable GPS and require parking confirmation to resume viewing. Neither overrides the driving lock.
 
 **Passenger Watch** — While parked, paste a YouTube video in the dashboard and choose **Share video with passenger**. Review the link and choose a recipient in Android’s share sheet. The passenger opens the video on their own device. This shares a link only and does not change the pending player request.
 

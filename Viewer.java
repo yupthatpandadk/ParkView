@@ -116,19 +116,27 @@ public class Viewer extends Activity implements android.location.LocationListene
         if (watching) { consumeRequest(); return; }
         boolean ask = !automotive && !precise();
         boolean ready = passenger && passengerMode.isChecked() || parked();
+        long now = android.os.SystemClock.elapsedRealtime();
         status.setText(passenger && !ready ? "PASSENGER WATCH OFF" : ready ? (passenger ? "PASSENGER DISPLAY" : "GPS  •  STATIONARY") :
-            automotive ? "DISPLAY RESTRICTED" : ask ? "LOCATION REQUIRED" : "VIDEO LOCKED");
+            automotive ? "DISPLAY RESTRICTED" : ask ? "LOCATION REQUIRED" :
+            motion.moving(now) ? "DRIVING LOCK  •  MOTION" : motion.checking(now) ? "CHECKING SPEED" : "GPS UNAVAILABLE");
         status.setTextColor(ready ? 0xff70ead0 : 0xffffce82);
-        title.setText(web == null ? "ParkView" : "Audio only");
+        title.setText(web == null ? "ParkView" : pauseOnLock() ? "Video hidden" : "Audio only");
         note.setText(passenger ? "Verified passenger screen · Keep outside the driver’s view" :
             automotive ? "A verified passenger screen is required.":
             ask ? "Allow precise location while using ParkView.\nGPS speed is checked on this device." :
             parked() ? "Stationary · Confirm you’re safely parked" :
+            motion.moving(now) ? "Motion detected. Video stays hidden until parked." :
+            motion.checking(now) ? "Checking for five seconds of stationary GPS readings." :
             "Video locked · Park and wait for GPS.\nKeep precise location enabled.");
         start.setText(passenger ? "▶   Passenger Watch" : automotive ? "Video unavailable" : ask ? (denied ? "Location settings" : "Enable precise GPS") :
             parked() ? "▶   I’m parked · Show video" : "Waiting for stationary GPS");
         start.setEnabled(ready || ask);
         start.setAlpha(start.isEnabled() ? 1f : .55f);
+    }
+
+    private boolean pauseOnLock() {
+        return getSharedPreferences("Viewer",0).getInt("lockAction",0)==1;
     }
 
     private void lock() {
@@ -143,6 +151,8 @@ public class Viewer extends Activity implements android.location.LocationListene
         web.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         bar.setVisibility(View.GONE);
         gate.setVisibility(View.VISIBLE);
+        if (active && pauseOnLock())
+            web.evaluateJavascript("document.querySelectorAll('video,audio').forEach(v=>v.pause())", null);
     }
 
     private void enter() {
@@ -418,7 +428,7 @@ public class Viewer extends Activity implements android.location.LocationListene
         body.addView(label("PRIVACY",13,0xff85dfd1));
         body.addView(label("Saved titles and IDs stay on this device. Clearing them also empties the queue. Website data is separate.",15,0xffc7c9d2));
         body.addView(button("Clear saved videos and queue",this::clearLibrary),-1,dp(56));
-        body.addView(label("ParkView  ·  0.7",13,0xffc7c9d2));
+        body.addView(label("ParkView  ·  0.8",13,0xffc7c9d2));
     }
 
     private void clearLibrary() {

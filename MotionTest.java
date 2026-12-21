@@ -35,6 +35,17 @@ public class MotionTest {
         for(int i=0;i<=5000;i+=1000) m.sample(i,0,10);
         m.sample(4999,0,10);
         assert !m.stationary(5000);
+        m.reset();
+        m.sample(0,5,10);
+        assert m.moving(0) && !m.moving(2001);
+        for(int i=3000;i<=7000;i+=1000) m.sample(i,0,10);
+        assert m.checking(7000);
+        m.sample(8000,0,10);
+        assert m.stationary(8000);
+        m.sample(9000,1,10);
+        assert m.moving(9000);
+        m.sample(10000,0,10);
+        assert m.checking(10000) && !m.stationary(10000);
         System.out.println("Motion tests passed");
     }
 }

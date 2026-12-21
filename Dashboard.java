@@ -103,7 +103,7 @@ public class Dashboard extends Activity {
         LinearLayout setup=card("Your setup");
         connection=detail(setup,"Android Auto","Checking connection…");
         detail(setup,"Driving lock","Always on · Video hides on motion or GPS loss");
-        update=detail(setup,"App version","0.7 · Installed");
+        update=detail(setup,"App version","0.8 · Installed");
         button(setup,"Android Auto settings",true,this::autoSettings);
         LinearLayout send=card("Send to the car");
         input=new EditText(this);input.setHint("YouTube link or search");input.setSingleLine();
@@ -126,7 +126,11 @@ public class Dashboard extends Activity {
             .setMessage("1. Install ParkView on a compatible Android Automotive OS 13+ system.\n\n2. Open it from the dedicated passenger screen. Enable Passenger Watch there and confirm the screen is outside the driver’s view.\n\n3. Choose a video on that screen. Android Auto projection cannot turn a shared display into a passenger screen.")
             .setPositiveButton("Done",null).show());
         LinearLayout car=card("Car screen");
-        text(car,"Driving lock stays on. GPS cannot distinguish a traffic stop from parking. Never watch in traffic.",15,grey);
+        detail(car,"Driving lock  ·  Always on","Hide video when the car moves");
+        text(car,"Motion or unreliable GPS hides video. After five seconds of stationary readings, confirm you’re parked to show video again.",15,grey);
+        choice(car,"When video locks","lockAction",0,new String[]{"Audio only","Pause"},new int[]{0,1});
+        text(car,"Audio only lets playback continue if YouTube allows it. Pause requests that playback stop when video hides.",14,grey);
+        text(car,"GPS cannot tell a traffic stop from parking. Never watch in traffic.",14,0xffffce82);
         toggle(car,"Start in full screen","full");
         choice(car,"Landscape control bar","side",0,new String[]{"Left","Right"},new int[]{0,1});
         choice(car,"Page text size","zoom",100,new String[]{"Small","Normal","Large","XL"},new int[]{90,100,115,130});
@@ -212,7 +216,7 @@ public class Dashboard extends Activity {
         }).start();
     }
     private void diagnostics(){
-        String report="ParkView 0.7\nAndroid API "+android.os.Build.VERSION.SDK_INT+"\nAndroid Auto: "+connection.getText()+
+        String report="ParkView 0.8\nAndroid API "+android.os.Build.VERSION.SDK_INT+"\nAndroid Auto: "+connection.getText()+
             "\nPrecise location granted: "+(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==0)+"\n\nSession log\n"+String.join("\n",events);
         new AlertDialog.Builder(this).setTitle("Review diagnostics").setMessage(report)
             .setNegativeButton("Cancel",null).setPositiveButton("Share",(d,w)->launch(Intent.createChooser(
@@ -235,9 +239,9 @@ public class Dashboard extends Activity {
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 check.setEnabled(true);check.setText("Check for updates");
-                String result=latest<=0?"Couldn’t check GitHub":latest>7?"Update available on GitHub":"Up to date";
-                event(result);update.setText("0.7 · "+result);message(result);
-                if(latest>7)external("https://github.com/yupthatpandadk/ParkView");
+                String result=latest<=0?"Couldn’t check GitHub":latest>8?"Update available on GitHub":"Up to date";
+                event(result);update.setText("0.8 · "+result);message(result);
+                if(latest>8)external("https://github.com/yupthatpandadk/ParkView");
             });
         }).start();
     }
