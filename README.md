@@ -1,9 +1,18 @@
 # ParkView
 
-ParkView includes a dark red-accented launch screen and bottom controls for Back, Home, Play/Pause, Search and Exit. Play/Pause targets the first video on the page. Use YouTube’s own controls if the site blocks playback.
+ParkView is an experimental Android YouTube viewer with a phone dashboard. Use it while safely parked. Android Auto projection is unverified and may be unavailable.
+
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
-## Version 0.5
+## Version 0.6
+
+1. On your phone, open ParkView and check **Your setup**. Android Auto connection status is queried on resume. Some phones limit access or open Android Auto’s app info instead of its settings.
+2. Share a video from YouTube to ParkView, or paste a link or type a search. Tap **Send to car**. One pending request is stored locally until cleared, replaced or picked up by an eligible ParkView player on the same Android device and profile. This does not transfer data to a separate car computer or launch Android Auto.
+3. While parked, use **Help → Try the player on this phone** or open ParkView on a supported display. Confirm parking after GPS is ready. Full screen hides Android system bars. Use YouTube’s own fullscreen button for video. Landscape controls scroll on the selected side.
+4. Prime Video, web browsing and YouTube sign-in use external phone apps. They have separate sessions and are outside ParkView’s lock. No credentials are collected by ParkView. Update checks fetch version.txt from GitHub on demand. Review the short session log before sharing. It excludes searches, video links and GPS readings.
+
+## Player controls
+
 Step out of fullscreen and open **Tools → Settings** while viewing is allowed. Choose a 5, 10, 15 or 30 second skip interval, website text size and larger player buttons. Changes save locally. Tap Done or Back to return. Safety status is read-only. Clearing the library requires confirmation.
 
 Use the adaptive control bar to skip by your chosen interval, hide the picture or open **Tools**. Tools includes speed selection, reload, saved videos and a session queue. Select a queued video to play and remove it. There is no automatic advancement. Each list holds up to 50 entries and drops the oldest entry when full. Saved titles and video IDs persist in private app storage. Clear both lists in Tools. Clear app data in Android settings to remove site data as well.

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.parkview.viewer" android:versionCode="5" android:versionName="0.5">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.parkview.viewer" android:versionCode="6" android:versionName="0.6">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.INTERNET"/>
  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -6,13 +6,17 @@
  <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
  <uses-feature android:name="android.hardware.type.automotive" android:required="false"/>
  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+ <queries><package android:name="com.google.android.projection.gearhead"/><provider android:authorities="com.google.android.gms.car.api"/></queries>
  <application android:label="ParkView" android:icon="@drawable/icon" android:appCategory="video" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
   <uses-library android:name="android.car" android:required="false"/>
   <meta-data android:name="com.android.automotive" android:resource="@xml/automotive_app_desc"/>
+  <activity android:name=".Dashboard" android:exported="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+   <intent-filter><action android:name="android.intent.action.SEND"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="text/plain"/></intent-filter>
+  </activity>
   <activity android:name=".Viewer" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>
-    <category android:name="android.intent.category.LAUNCHER"/>
     <category android:name="android.intent.category.CAR_LAUNCHER"/>
    </intent-filter>
   </activity>
