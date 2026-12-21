@@ -3,9 +3,10 @@
 ParkView includes a dark red-accented launch screen and bottom controls for Back, Home, Play/Pause, Search and Exit. Play/Pause targets the first video on the page. Use YouTube’s own controls if the site blocks playback.
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
-## Version 0.4
+## Version 0.5
+Step out of fullscreen and open **Tools → Settings** while viewing is allowed. Choose a 5, 10, 15 or 30 second skip interval, website text size and larger player buttons. Changes save locally. Tap Done or Back to return. Safety status is read-only. Clearing the library requires confirmation.
 
-Use the adaptive control bar to skip ten seconds, hide the picture or open **Tools**. Tools includes speed selection, reload, saved videos and a session queue. Select a queued video to play and remove it. There is no automatic advancement. Each list holds up to 50 entries and drops the oldest entry when full. Saved titles and video IDs persist in private app storage. Clear both lists in Tools. Clear app data in Android settings to remove site data as well.
+Use the adaptive control bar to skip by your chosen interval, hide the picture or open **Tools**. Tools includes speed selection, reload, saved videos and a session queue. Select a queued video to play and remove it. There is no automatic advancement. Each list holds up to 50 entries and drops the oldest entry when full. Saved titles and video IDs persist in private app storage. Clear both lists in Tools. Clear app data in Android settings to remove site data as well.
 
 WebView blocks third-party cookies, insecure mixed content and website location access. Android screen capture protection may blank nonsecure displays. YouTube still receives normal site traffic. Controls depend on the YouTube web player and may be unavailable on some pages.
 

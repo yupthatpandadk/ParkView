@@ -130,6 +130,7 @@ public class Viewer extends Activity implements android.location.LocationListene
     private void lock() {
         if (!watching) return;
         watching = false;
+        closeSettings();
         if (searchDialog != null) searchDialog.dismiss();
         closeVideo();
         web.setVisibility(View.GONE);
@@ -315,10 +316,98 @@ public class Viewer extends Activity implements android.location.LocationListene
             });
     }
 
+    private LinearLayout settingsPage;
+
+    private TextView label(String text, int size, int color) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setPadding(dp(8),dp(16),dp(8),dp(8));
+        return view;
+    }
+
+    private void options(LinearLayout body, String heading, String key, int fallback,
+                         int[] values, String suffix) {
+        body.addView(label(heading,17,Color.WHITE));
+        LinearLayout group = row();
+        int current = getPreferences(0).getInt(key,fallback);
+        for (int value : values) {
+            Button choice = button(value+suffix,()->{
+                getPreferences(0).edit().putInt(key,value).apply();
+                for (int i=0;i<group.getChildCount();i++)
+                    highlight(group.getChildAt(i),values[i]==value);
+                if (key.equals("zoom")) web.getSettings().setTextZoom(value);
+            });
+            highlight(choice,value==current);
+            cell(group,choice);
+        }
+        body.addView(group,-1,-2);
+    }
+
+    private void highlight(View item, boolean selected) {
+        item.setSelected(selected);
+        item.setBackground(surface(selected ? 0xffbb2140 : 0xff242b3a,14));
+    }
+
+    private void settings() {
+        if (!watching || settingsPage != null) return;
+        web.setVisibility(View.GONE);
+        bar.setVisibility(View.GONE);
+        settingsPage = new LinearLayout(this);
+        settingsPage.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout header = row();
+        header.addView(label("Settings",24,Color.WHITE),new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(button("Done",this::closeSettings),dp(90),dp(48));
+        settingsPage.addView(header,-1,-2);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout body = new LinearLayout(this);
+        body.setPadding(dp(12),0,dp(12),dp(24));
+        body.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(body);
+        settingsPage.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(settingsPage,-1,-1);
+        body.addView(label("PLAYER  /  Saved automatically",13,0xff85dfd1));
+        options(body,"Skip forward and back","skip",10,new int[]{5,10,15,30}," s");
+        options(body,"Website text size","zoom",100,new int[]{90,100,115,130},"%");
+        Switch large = new Switch(this);
+        large.setText("Larger player controls");
+        large.setTextSize(17);
+        large.setPadding(dp(8),dp(8),dp(8),dp(8));
+        large.setChecked(getPreferences(0).getBoolean("large",false));
+        large.setOnCheckedChangeListener((v,on)->getPreferences(0).edit().putBoolean("large",on).apply());
+        body.addView(large,-1,dp(64));
+        body.addView(label("SAFETY  /  Always on",13,0xff85dfd1));
+        body.addView(label(passenger ? "Verified passenger display. Video locks if access changes." :
+            "Stationary GPS confirmed. Video locks on motion or signal loss. Stay parked.",16,Color.WHITE));
+        body.addView(label("PRIVACY",13,0xff85dfd1));
+        body.addView(label("Saved titles and IDs stay on this device. Clearing them also empties the queue. Website data is separate.",15,0xffc7c9d2));
+        body.addView(button("Clear saved videos and queue",this::clearLibrary),-1,dp(56));
+        body.addView(label("ParkView  ·  0.5",13,0xffc7c9d2));
+    }
+
+    private void clearLibrary() {
+        showMenu("Remove all saved videos and queued items?",new String[]{"Remove all"},k->{
+            saved.items.clear(); queue.items.clear(); store(); toast("Library cleared");
+        });
+    }
+
+    private void closeSettings() {
+        if (settingsPage == null) return;
+        root.removeView(settingsPage);
+        settingsPage = null;
+        if (!watching) return;
+        refresh();
+        if (!watching) return;
+        root.removeView(bar);
+        dock();
+        web.setVisibility(View.VISIBLE);
+    }
+
     private void tools() {
         showMenu("Player tools",new String[]{"Save video","Saved videos  ·  "+saved.items.size(),
             "Add to queue","Up next  ·  "+queue.items.size(),"Playback speed","Reload page",
-            "Hide video","Clear saved videos and queue","Exit ParkView"},i->{
+            "Hide video","Settings","Exit ParkView"},i->{
             switch(i) {
                 case 0: addCurrent(saved); break;
                 case 1: library(saved); break;
@@ -330,9 +419,7 @@ public class Viewer extends Activity implements android.location.LocationListene
                     break;
                 case 5: web.reload(); break;
                 case 6: lock(); refresh(); break;
-                case 7: showMenu("Remove all saved videos and queued items?",new String[]{"Remove all"},k->{
-                    saved.items.clear(); queue.items.clear(); store(); toast("Library cleared");
-                }); break;
+                case 7: settings(); break;
                 case 8: finish(); break;
             }
         });
@@ -359,6 +446,7 @@ public class Viewer extends Activity implements android.location.LocationListene
     }
 
     private void dock() {
+        int skip = getPreferences(0).getInt("skip",10);
         LinearLayout dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.VERTICAL);
         dock.setBackgroundColor(0xff11151e);
@@ -368,13 +456,22 @@ public class Viewer extends Activity implements android.location.LocationListene
         cell(nav,button("Search",this::search));
         cell(nav,button("Tools",this::tools));
         LinearLayout transport = getResources().getConfiguration().screenWidthDp>=600 ? nav : row();
-        cell(transport,button("−10 s",()->control("v.currentTime=Math.max(0,v.currentTime-10)")));
+        cell(transport,button("−"+skip+" s",()->control("v.currentTime=Math.max(0,v.currentTime-"+skip+")")));
         Button play = button("▶  Ⅱ",this::togglePlayback);
         play.setContentDescription("Play or pause");
         play.setBackground(surface(0xffc52642,24));
         cell(transport,play);
-        cell(transport,button("+10 s",()->control("v.currentTime+=10")));
+        cell(transport,button("+"+skip+" s",()->control("v.currentTime+="+skip)));
         cell(transport,button("Hide",()->{ lock(); refresh(); }));
+        if (getPreferences(0).getBoolean("large",false)) {
+            for (LinearLayout strip : new LinearLayout[]{nav,transport}) {
+                for (int i=0;i<strip.getChildCount();i++) {
+                    Button item = (Button)strip.getChildAt(i);
+                    item.setTextSize(18);
+                    item.getLayoutParams().height=dp(64);
+                }
+            }
+        }
         dock.addView(nav,-1,-2);
         if (transport!=nav) dock.addView(transport,-1,-2);
         bar = dock;
@@ -386,7 +483,7 @@ public class Viewer extends Activity implements android.location.LocationListene
         if (bar != null) {
             root.removeView(bar);
             dock();
-            if (!watching) bar.setVisibility(View.GONE);
+            if (!watching || settingsPage != null) bar.setVisibility(View.GONE);
         }
         refresh();
     }
@@ -426,6 +523,7 @@ public class Viewer extends Activity implements android.location.LocationListene
         dock();
         CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         WebSettings settings = web.getSettings();
+        settings.setTextZoom(getPreferences(0).getInt("zoom",100));
         settings.setSafeBrowsingEnabled(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setGeolocationEnabled(false);
@@ -444,7 +542,7 @@ public class Viewer extends Activity implements android.location.LocationListene
         });
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View view, CustomViewCallback cb) {
-                if (!watching || video != null) { cb.onCustomViewHidden(); return; }
+                if (!watching || settingsPage != null || video != null) { cb.onCustomViewHidden(); return; }
                 video = view;
                 callback = cb;
                 root.setVisibility(View.GONE);
@@ -465,6 +563,7 @@ public class Viewer extends Activity implements android.location.LocationListene
         callback = null;
     }
     @Override public void onBackPressed() {
+        if (settingsPage != null) { closeSettings(); return; }
         if (video != null) closeVideo();
         else if (watching && web != null && web.canGoBack()) web.goBack();
         else finish();
