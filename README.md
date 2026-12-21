@@ -1,5 +1,6 @@
 # ParkView
 
+Version 0.2 adds a dark red-accented launch screen and bottom controls for Back, Home, Play/Pause, Search and Exit. Play/Pause targets the first video on the page. Use YouTube’s own controls if the site blocks playback.
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
 ParkView opens YouTube's mobile website in Android System WebView. Use only while parked. The confirmation screen is manual. ParkView cannot detect motion. Exit before moving.
