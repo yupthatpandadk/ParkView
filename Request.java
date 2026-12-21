@@ -5,6 +5,11 @@ import java.net.URLEncoder;
 import java.util.regex.*;
 
 final class Request {
+    static String passengerVideo(String input) {
+        String url = target(input);
+        return url != null && url.startsWith("https://m.youtube.com/watch?v=") ? url : null;
+    }
+
     static String target(String raw) {
         if (raw == null || raw.length()>2048) return null;
         String text = raw.trim();

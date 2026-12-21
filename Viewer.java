@@ -16,6 +16,8 @@ public class Viewer extends Activity implements android.location.LocationListene
     private Runnable disconnect;
     private java.util.concurrent.Callable<Boolean> passengerCheck;
     private boolean passenger, watching, active;
+    private Switch passengerMode;
+    private AlertDialog confirmation;
     private Button start;
     private TextView note, title;
     private View gate, bar, audioControl;
@@ -102,6 +104,8 @@ public class Viewer extends Activity implements android.location.LocationListene
     private void refresh() {
         boolean next = active && verifiedPassenger();
         if (next != passenger) {
+            if (confirmation != null) confirmation.dismiss();
+            passengerMode.setVisibility(next ? View.VISIBLE : View.GONE);
             passenger = next;
             motion.reset();
             if (passenger && gps != null) gps.removeUpdates(this);
@@ -111,19 +115,19 @@ public class Viewer extends Activity implements android.location.LocationListene
         if (!passenger && !parked()) lock();
         if (watching) { consumeRequest(); return; }
         boolean ask = !automotive && !precise();
-        boolean ready = passenger || parked();
-        status.setText(ready ? (passenger ? "PASSENGER DISPLAY" : "GPS  •  STATIONARY") :
+        boolean ready = passenger && passengerMode.isChecked() || parked();
+        status.setText(passenger && !ready ? "PASSENGER WATCH OFF" : ready ? (passenger ? "PASSENGER DISPLAY" : "GPS  •  STATIONARY") :
             automotive ? "DISPLAY RESTRICTED" : ask ? "LOCATION REQUIRED" : "VIDEO LOCKED");
         status.setTextColor(ready ? 0xff70ead0 : 0xffffce82);
         title.setText(web == null ? "ParkView" : "Audio only");
-        note.setText(passenger ? "Dedicated passenger display detected" :
+        note.setText(passenger ? "Verified passenger screen · Keep outside the driver’s view" :
             automotive ? "A verified passenger screen is required.":
             ask ? "Allow precise location while using ParkView.\nGPS speed is checked on this device." :
             parked() ? "Stationary · Confirm you’re safely parked" :
             "Video locked · Park and wait for GPS.\nKeep precise location enabled.");
-        start.setText(passenger ? "▶   Passenger video" : automotive ? "Video unavailable" : ask ? (denied ? "Location settings" : "Enable precise GPS") :
+        start.setText(passenger ? "▶   Passenger Watch" : automotive ? "Video unavailable" : ask ? (denied ? "Location settings" : "Enable precise GPS") :
             parked() ? "▶   I’m parked · Show video" : "Waiting for stationary GPS");
-        start.setEnabled(passenger || ask || parked());
+        start.setEnabled(ready || ask);
         start.setAlpha(start.isEnabled() ? 1f : .55f);
     }
 
@@ -144,7 +148,17 @@ public class Viewer extends Activity implements android.location.LocationListene
     private void enter() {
         refresh();
         if (!active) return;
-        if (automotive && !passenger) return;
+        if (automotive) {
+            if (!passenger || !passengerMode.isChecked()) return;
+            confirmation = new AlertDialog.Builder(this).setTitle("Passenger Watch")
+                .setMessage("Confirm you are a passenger and the driver cannot see this screen. Video will hide if the vehicle restricts this display.")
+                .setNegativeButton("Cancel",null)
+                .setPositiveButton("I’m a passenger",(d,w)->{
+                    refresh();
+                    if(active && passenger && passengerMode.isChecked() && verifiedPassenger()) showPlayer();
+                }).show();
+            return;
+        }
         if (!passenger && !precise()) {
             if (denied) {
                 startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -156,6 +170,10 @@ public class Viewer extends Activity implements android.location.LocationListene
             return;
         }
         if (!passenger && !parked()) return;
+        showPlayer();
+    }
+
+    private void showPlayer() {
         watching = true;
         gate.setVisibility(View.GONE);
         if (web == null) open();
@@ -251,6 +269,17 @@ public class Viewer extends Activity implements android.location.LocationListene
         note.setTextSize(16);
         note.setPadding(0,dp(10),0,dp(22));
         panel.addView(note);
+        passengerMode = new Switch(this);
+        passengerMode.setText("Passenger Watch");
+        passengerMode.setTextColor(Color.WHITE);
+        passengerMode.setChecked(getSharedPreferences("Viewer",0).getBoolean("passengerMode",false));
+        passengerMode.setVisibility(View.GONE);
+        passengerMode.setOnCheckedChangeListener((v,on)->{
+            getSharedPreferences("Viewer",0).edit().putBoolean("passengerMode",on).apply();
+            if (!on) lock();
+            refresh();
+        });
+        panel.addView(passengerMode,dp(272),dp(56));
         start = button("Checking display", this::enter);
         GradientDrawable pill = new GradientDrawable();
         pill.setColor(0xff126f67);
@@ -389,7 +418,7 @@ public class Viewer extends Activity implements android.location.LocationListene
         body.addView(label("PRIVACY",13,0xff85dfd1));
         body.addView(label("Saved titles and IDs stay on this device. Clearing them also empties the queue. Website data is separate.",15,0xffc7c9d2));
         body.addView(button("Clear saved videos and queue",this::clearLibrary),-1,dp(56));
-        body.addView(label("ParkView  ·  0.6",13,0xffc7c9d2));
+        body.addView(label("ParkView  ·  0.7",13,0xffc7c9d2));
     }
 
     private void clearLibrary() {

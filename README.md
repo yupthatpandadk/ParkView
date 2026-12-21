@@ -4,7 +4,13 @@ ParkView is an experimental Android YouTube viewer with a phone dashboard. Use i
 
 [Download the signed test APK](https://github.com/yupthatpandadk/ParkView/raw/refs/heads/main/ParkView.apk)
 
-## Version 0.6
+## Version 0.7
+
+**Passenger Watch** — While parked, paste a YouTube video in the dashboard and choose **Share video with passenger**. Review the link and choose a recipient in Android’s share sheet. The passenger opens the video on their own device. This shares a link only and does not change the pending player request.
+
+For a dedicated passenger display, launch ParkView directly there. The Passenger Watch switch appears only after vehicle verification. It defaults off. Enable it and confirm passenger use each time you open video. Use Hide to return to the switch. No phone setting can enable moving video on a shared dashboard.
+
+## Dashboard
 
 1. On your phone, open ParkView and check **Your setup**. Android Auto connection status is queried on resume. Some phones limit access or open Android Auto’s app info instead of its settings.
 2. Share a video from YouTube to ParkView, or paste a link or type a search. Tap **Send to car**. One pending request is stored locally until cleared, replaced or picked up by an eligible ParkView player on the same Android device and profile. This does not transfer data to a separate car computer or launch Android Auto.

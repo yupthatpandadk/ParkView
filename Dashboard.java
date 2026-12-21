@@ -103,7 +103,7 @@ public class Dashboard extends Activity {
         LinearLayout setup=card("Your setup");
         connection=detail(setup,"Android Auto","Checking connection…");
         detail(setup,"Driving lock","Always on · Video hides on motion or GPS loss");
-        update=detail(setup,"App version","0.6 · Installed");
+        update=detail(setup,"App version","0.7 · Installed");
         button(setup,"Android Auto settings",true,this::autoSettings);
         LinearLayout send=card("Send to the car");
         input=new EditText(this);input.setHint("YouTube link or search");input.setSingleLine();
@@ -115,6 +115,16 @@ public class Dashboard extends Activity {
         pending=text(send,"",14,0xff75e1ce);
         text(send,"Use Share → ParkView in YouTube, then tap Send to car. Open the player on this device and confirm parking. Android Auto may hide video apps.",14,grey);
         button(send,"Clear pending request",false,()->{prefs.edit().remove("pending").apply();input.setText("");pending();});
+        LinearLayout passenger=card("Passenger Watch");
+        text(passenger,"Passenger phone or tablet",17,white);
+        text(passenger,"Paste a YouTube video above. Share the link while parked, then let your passenger open it on their own device outside the driver’s view.",14,grey);
+        button(passenger,"Share video with passenger",true,this::sharePassenger);
+        text(passenger,"Built-in passenger screen",17,white);
+        text(passenger,"Open ParkView directly on the passenger display. The vehicle must identify it as a passenger screen and allow video. The shared dashboard stays locked while moving.",14,grey);
+        button(passenger,"How to set up a passenger screen",false,()->new AlertDialog.Builder(this)
+            .setTitle("Passenger screen setup")
+            .setMessage("1. Install ParkView on a compatible Android Automotive OS 13+ system.\n\n2. Open it from the dedicated passenger screen. Enable Passenger Watch there and confirm the screen is outside the driver’s view.\n\n3. Choose a video on that screen. Android Auto projection cannot turn a shared display into a passenger screen.")
+            .setPositiveButton("Done",null).show());
         LinearLayout car=card("Car screen");
         text(car,"Driving lock stays on. GPS cannot distinguish a traffic stop from parking. Never watch in traffic.",15,grey);
         toggle(car,"Start in full screen","full");
@@ -148,6 +158,22 @@ public class Dashboard extends Activity {
         String value=i.getStringExtra(Intent.EXTRA_TEXT);
         if(value!=null){event("Received shared text");input.setText(value);input.requestFocus();}
     }
+    private void sharePassenger(){
+        String link=Request.passengerVideo(input.getText().toString());
+        if(link==null){
+            input.setError("Paste a YouTube video link to share with a passenger");
+            input.requestFocus();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Share this video?")
+            .setMessage(link+"\n\nChoose the passenger’s device or messaging app on the next screen. This leaves your own player and queue unchanged.")
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Choose recipient",(d,w)->{
+                Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,link);
+                if(!launch(Intent.createChooser(send,"Share with passenger")))message("No sharing app available");
+            }).show();
+    }
+
     private void stage(){
         String target=Request.target(input.getText().toString());
         if(target==null){input.setError("Enter a YouTube video link or a search");return;}
@@ -186,7 +212,7 @@ public class Dashboard extends Activity {
         }).start();
     }
     private void diagnostics(){
-        String report="ParkView 0.6\nAndroid API "+android.os.Build.VERSION.SDK_INT+"\nAndroid Auto: "+connection.getText()+
+        String report="ParkView 0.7\nAndroid API "+android.os.Build.VERSION.SDK_INT+"\nAndroid Auto: "+connection.getText()+
             "\nPrecise location granted: "+(checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)==0)+"\n\nSession log\n"+String.join("\n",events);
         new AlertDialog.Builder(this).setTitle("Review diagnostics").setMessage(report)
             .setNegativeButton("Cancel",null).setPositiveButton("Share",(d,w)->launch(Intent.createChooser(
@@ -209,9 +235,9 @@ public class Dashboard extends Activity {
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 check.setEnabled(true);check.setText("Check for updates");
-                String result=latest<=0?"Couldn’t check GitHub":latest>6?"Update available on GitHub":"Up to date";
-                event(result);update.setText("0.6 · "+result);message(result);
-                if(latest>6)external("https://github.com/yupthatpandadk/ParkView");
+                String result=latest<=0?"Couldn’t check GitHub":latest>7?"Update available on GitHub":"Up to date";
+                event(result);update.setText("0.7 · "+result);message(result);
+                if(latest>7)external("https://github.com/yupthatpandadk/ParkView");
             });
         }).start();
     }

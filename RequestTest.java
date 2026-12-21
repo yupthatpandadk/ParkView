@@ -9,6 +9,11 @@ public class RequestTest {
             "javascript:alert(1)","https://evil@youtube.com/watch?v="+id,"https://youtu.be/123","file:///tmp/x"})
             assert Request.target(bad)==null:bad;
         assert Request.target("rock & roll").endsWith("rock+%26+roll");
+        assert Request.passengerVideo("rock & roll")==null;
+        assert Request.passengerVideo("https://evil.example/watch?v="+id)==null;
+        assert Request.passengerVideo(null)==null;
+        assert ("https://m.youtube.com/watch?v="+id).equals(
+            Request.passengerVideo("https://youtu.be/"+id+"?si=private&t=20"));
         System.out.println("Request tests passed");
     }
 }
